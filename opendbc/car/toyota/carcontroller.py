@@ -4,6 +4,7 @@ from opendbc.car import Bus, make_tester_present_msg, rate_limit, structs, ACCEL
 from opendbc.car.lateral import apply_meas_steer_torque_limits, apply_std_steer_angle_limits, common_fault_avoidance
 from opendbc.car.can_definitions import CanData
 from opendbc.car.carlog import carlog
+from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.common.filter_simple import FirstOrderFilter, HighPassFilter
 from opendbc.car.common.pid import PIDController
 from opendbc.car.secoc import add_mac, build_sync_mac
@@ -86,6 +87,9 @@ class CarController(CarControllerBase, GasInterceptorCarController):
     self.secoc_pre_collision_message_counter = 0
     self.secoc_pre_collision_2_message_counter = 0
     self.secoc_prev_reset_counter = 0
+
+    self.rsa_sync_id = 0
+    self.rsa_content = None
 
   def update(self, CC, CC_SP, CS, now_nanos):
     actuators = CC.actuators
@@ -322,6 +326,18 @@ class CarController(CarControllerBase, GasInterceptorCarController):
 
       if (self.frame % 100 == 0 or send_ui) and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
         can_sends.append(toyotacan.create_fcw_command(self.packer, fcw_alert))
+
+    # *** road sign: on SecOC cars panda blocks the camera's RSA frames, the cluster shows openpilot's value or no sign ***
+    if self.CP.flags & ToyotaFlags.SECOC.value:
+      speed_limit = min(round(CC_SP.hudSpeedLimit * CV.MS_TO_KPH), 199) if CC_SP.hudSpeedLimit > 0 else 0
+      rsa_content = (speed_limit, tuple(v for k, v in sorted(CS.rsa2.items()) if k != "SYNCID2"))
+      send_rsa = rsa_content != self.rsa_content
+      if send_rsa:
+        # the cluster takes new content when SYNCID steps (1-15)
+        self.rsa_sync_id = self.rsa_sync_id % 15 + 1
+        self.rsa_content = rsa_content
+      if self.frame % 100 == 0 or send_rsa:
+        can_sends.extend(toyotacan.create_rsa_commands(self.packer, CS.rsa1, CS.rsa2, speed_limit, self.rsa_sync_id))
 
     # keep radar disabled
     if self.frame % 20 == 0 and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
