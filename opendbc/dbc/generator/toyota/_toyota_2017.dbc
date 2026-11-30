@@ -320,6 +320,10 @@ BO_ 1056 VSC1S08: 8 CGW
 BO_ 1083 AUTOPARK_STATUS: 8 IPAS
  SG_ STATE : 7|4@0+ (1,0) [0|15] "" XXX
 
+BO_ 877 RSA_SPEED: 8 FCM
+ SG_ SPDVAL : 23|8@0+ (1,0) [0|255] "" XXX
+ SG_ SYNCID : 59|4@0+ (1,0) [0|15] "" XXX
+
 BO_ 1161 RSA1: 8 FCM
  SG_ TSGN1 : 7|8@0+ (1,0) [0|0] "" XXX
  SG_ TSGNGRY1 : 12|3@0+ (1,0) [0|0] "" XXX
@@ -505,6 +509,8 @@ CM_ SG_ 1042 LANE_SWAY_BUZZER "Similar to TWO_BEEPS";
 CM_ SG_ 1042 SET_ME_X01 "empty bit on leaked dbc, always set to 1 during normal operations";
 CM_ SG_ 1042 SET_ME_X02 "empty bit on leaked dbc, always set to 2 during normal operations";
 CM_ SG_ 1083 STATE "when the dashboard button is pressed, the value changes from zero to non-zero";
+CM_ SG_ 877 SPDVAL "speed sign of RSA1 as km/h * 0.4 + 3 (40: 19, 70: 31), 0: no sign; the cluster reads it besides RSA1 (2020 EU Yaris)";
+CM_ SG_ 877 SYNCID "same value as SYNCID1";
 CM_ SG_ 1161 SPDVAL1 "Numbers 0-199 is displayed, 200-254 displays circle without number and 255 is for no limit.";
 CM_ SG_ 1161 SYNCID1 "counter from 1 to f at 1 Hz; on the 2020 EU Yaris it only steps when the content changes, same value as SYNCID2";
 CM_ SG_ 1161 SPDVAL2 "conditional speed value 70";

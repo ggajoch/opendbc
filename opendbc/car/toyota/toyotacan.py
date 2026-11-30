@@ -119,7 +119,8 @@ def create_rsa_commands(packer, stock_rsa1, stock_rsa2, speed_limit, sync_id):
   })
   rsa2 = copy.copy(stock_rsa2)
   rsa2["SYNCID2"] = sync_id
-  return [packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2)]
+  rsa_speed = {"SPDVAL": round(speed_limit * 0.4) + 3 if speed_limit else 0, "SYNCID": sync_id}
+  return [packer.make_can_msg("RSA_SPEED", 0, rsa_speed), packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2)]
 
 
 def create_acc_cancel_command(packer):
