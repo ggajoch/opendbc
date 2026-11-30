@@ -603,6 +603,17 @@ UNSUPPORTED_DSU_CAR = CAR.with_flags(ToyotaFlags.UNSUPPORTED_DSU)
 # these cars have a radar which sends ACC messages instead of the camera
 RADAR_ACC_CAR = CAR.with_flags(ToyotaFlags.RADAR_ACC)
 
+# Frames without SecOC of the disabled radar, which SecOC radar-ACC cars (Yaris) still expect.
+# (addr, period in frames, idle payload from stock logs: no PCS target or request)
+SECOC_RADAR_IDLE_MSGS = (
+  (0x33E, 20, bytes.fromhex("7fc00085000100")),
+  (0x366, 20, bytes.fromhex("fc007fff007a00")),
+  (0x494, 100, bytes.fromhex("8200000000000000")),
+  (0x4FF, 130, bytes.fromhex("3f00000000000000")),
+  (0x6E9, 20, bytes.fromhex("000000000faffc76")),  # in stock, the last byte follows the cruise set speed
+  (0x6EA, 20, bytes.fromhex("000001fc00000000")),
+)
+
 ANGLE_CONTROL_CAR = CAR.with_flags(ToyotaFlags.ANGLE_CONTROL)
 
 SECOC_CAR = CAR.with_flags(ToyotaFlags.SECOC)
