@@ -24,6 +24,8 @@ TEMP_STEER_FAULTS = (0, 9, 11, 21, 25)
 # - prolonged high driver torque: 17 (permanent)
 PERM_STEER_FAULTS = (3, 17)
 
+LKAS_LONG_PRESS_FRAMES = int(1.0 / DT_CTRL)
+
 
 class CarState(CarStateBase, CarStateExt):
   def __init__(self, CP, CP_SP):
@@ -46,6 +48,7 @@ class CarState(CarStateBase, CarStateExt):
     self.angle_offset = FirstOrderFilter(None, 60.0, DT_CTRL, initialized=False)
 
     self.lkas_button = 0
+    self.lkas_button_frames = 0
     self.distance_button = 0
 
     self.pcm_follow_distance = 0
@@ -187,7 +190,9 @@ class CarState(CarStateBase, CarStateExt):
 
     buttonEvents = []
     prev_distance_button = self.distance_button
-    if self.CP.flags & ToyotaFlags.TSS2:
+    if self.CP.flags & ToyotaFlags.SECOC and self.CP.flags & ToyotaFlags.RADAR_ACC:
+      buttonEvents += self.update_cam_buttons(can_parsers[Bus.adas], prev_distance_button)
+    elif self.CP.flags & ToyotaFlags.TSS2:
       # lkas button is wired to the camera
       prev_lkas_button = self.lkas_button
       self.lkas_button = cp_cam.vl["LKAS_HUD"]["LDA_ON_MESSAGE"]
@@ -213,6 +218,24 @@ class CarState(CarStateBase, CarStateExt):
 
     return ret, ret_sp
 
+  def update_cam_buttons(self, cp_link, prev_distance_button):
+    # SecOC radar-ACC cars (Yaris): the distance and LKAS buttons are wired to the camera, which passes them to the radar
+    # on their private bus. The radar is asleep with openpilot longitudinal, so read them there instead of from ACC_CONTROL.
+    buttonEvents = []
+    self.distance_button = int(cp_link.vl["CAM_BUTTONS"]["DISTANCE_BTN"] == 2)
+    buttonEvents += create_button_events(self.distance_button, prev_distance_button, {1: ButtonType.gapAdjustCruise})
+
+    # LKAS: a long press is lkas (MADS; the camera turns its own LKAS off too), a short press is altButton2
+    if cp_link.vl["CAM_BUTTONS"]["LKAS_BTN"] == 2:
+      self.lkas_button_frames += 1
+      if self.lkas_button_frames == LKAS_LONG_PRESS_FRAMES:
+        buttonEvents += create_button_events(1, 0, {1: ButtonType.lkas}) + create_button_events(0, 1, {1: ButtonType.lkas})
+    else:
+      if 0 < self.lkas_button_frames < LKAS_LONG_PRESS_FRAMES:
+        buttonEvents += create_button_events(1, 0, {1: ButtonType.altButton2}) + create_button_events(0, 1, {1: ButtonType.altButton2})
+      self.lkas_button_frames = 0
+    return buttonEvents
+
   @staticmethod
   def get_can_parsers(CP, CP_SP):
     pt_messages = [
@@ -224,7 +247,11 @@ class CarState(CarStateBase, CarStateExt):
       ("RSA2", 0),
     ]
 
-    return {
+    parsers = {
       Bus.pt: CANParser(DBC[CP.carFingerprint][Bus.pt], pt_messages, 0),
       Bus.cam: CANParser(DBC[CP.carFingerprint][Bus.pt], [] + cam_messages, 2),
     }
+    if CP.flags & ToyotaFlags.SECOC and CP.flags & ToyotaFlags.RADAR_ACC:
+      # NaN: a missing button frame never makes CAN invalid
+      parsers[Bus.adas] = CANParser("toyota_cam_radar_link", [("CAM_BUTTONS", float('nan'))], 1)
+    return parsers
