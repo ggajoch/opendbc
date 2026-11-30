@@ -34,6 +34,10 @@
 
 #define TOYOTA_COMMON_SECOC_LONG_TX_MSGS \
   TOYOTA_COMMON_SECOC_TX_MSGS \
+  /* PCS_HUD */ \
+  {0x411, 0, 8, .check_relay = false}, \
+  /* radar diagnostic address, SecOC radar-ACC cars (Yaris) */ \
+  {0x750, 0, 8, .check_relay = false}, \
   {0x343, 0, 8, .check_relay = true}, \
   {0x183, 0, 8, .check_relay = true},  /* ACC_CONTROL_2 */ \
 

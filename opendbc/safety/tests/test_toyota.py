@@ -115,7 +115,7 @@ class TestToyotaSafetyBase(common.CarSafetyTest, common.LongitudinalAccelSafetyT
       self.assertEqual(should_tx and self.ECU_DISABLED and self.LONGITUDINAL, self._tx(tester_present))
 
   def test_enhanced_bsm(self):
-    addr_allowed = not self.SAFETY_PARAM & (ToyotaSafetyFlags.STOCK_LONGITUDINAL | ToyotaSafetyFlags.SECOC)
+    addr_allowed = not self.SAFETY_PARAM & ToyotaSafetyFlags.STOCK_LONGITUDINAL
     stock_long_bsm = bool(self.SAFETY_PARAM & ToyotaSafetyFlags.STOCK_LONGITUDINAL) and not self.SAFETY_PARAM & ToyotaSafetyFlags.SECOC
     base_param_sp = self._safety_param_sp & ~ToyotaSafetyFlagsSP.ENHANCED_BSM
 
@@ -499,8 +499,11 @@ class TestToyotaSecOcSafetyStockLongitudinal(TestToyotaSecOcSafetyBase, TestToyo
     return self.EPS_SCALE | ToyotaSafetyFlags.STOCK_LONGITUDINAL | ToyotaSafetyFlags.SECOC
 class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
 
+  TX_MSGS = TOYOTA_SECOC_TX_MSGS + [[0x411, 0],  # PCS_HUD
+                                    [0x750, 0]]  # radar diagnostic address
   RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183)}
   FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183]}
+  ECU_DISABLED = True  # the radar is knocked out with tester present on SecOC radar-ACC cars (Yaris)
 
   @unittest.skip("test not applicable for cars without a DSU")
   def test_block_aeb(self):
