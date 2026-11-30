@@ -451,8 +451,11 @@ class TestToyotaSecOcSafetyStockLongitudinal(TestToyotaSecOcSafetyBase, TestToyo
     return self.EPS_SCALE | ToyotaSafetyFlags.STOCK_LONGITUDINAL | ToyotaSafetyFlags.SECOC
 class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
 
+  TX_MSGS = TOYOTA_SECOC_TX_MSGS + [[0x411, 0],  # PCS_HUD
+                                    [0x750, 0]]  # radar diagnostic address
   RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183)}
   FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183]}
+  ECU_DISABLED = True  # the radar is knocked out with tester present on SecOC radar-ACC cars (Yaris)
 
   @unittest.skip("test not applicable for cars without a DSU")
   def test_block_aeb(self):
