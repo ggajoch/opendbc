@@ -2,13 +2,14 @@ import math
 import numpy as np
 from opendbc.car import Bus, make_tester_present_msg, rate_limit, structs, ACCELERATION_DUE_TO_GRAVITY, DT_CTRL
 from opendbc.car.lateral import apply_meas_steer_torque_limits, apply_std_steer_angle_limits, common_fault_avoidance
+from opendbc.car.can_definitions import CanData
 from opendbc.car.carlog import carlog
 from opendbc.car.common.filter_simple import FirstOrderFilter, HighPassFilter
 from opendbc.car.common.pid import PIDController
 from opendbc.car.secoc import add_mac, build_sync_mac
 from opendbc.car.interfaces import CarControllerBase
 from opendbc.car.toyota import toyotacan
-from opendbc.car.toyota.values import CAR, NO_STOP_TIMER_CAR, TSS2_CAR, \
+from opendbc.car.toyota.values import CAR, NO_STOP_TIMER_CAR, TSS2_CAR, SECOC_RADAR_IDLE_MSGS, \
                                         CarControllerParams, ToyotaFlags
 from opendbc.can import CANPacker
 
@@ -338,6 +339,10 @@ class CarController(CarControllerBase, GasInterceptorCarController):
         self.secoc_pre_collision_2_message_counter += 1
         can_sends.append(add_mac(self.secoc_key, trip_cnt, reset_cnt, self.secoc_pre_collision_2_message_counter,
                                  toyotacan.create_pre_collision_2_secoc(self.packer)))
+      # and its frames without SecOC, else the car shows an SRS warning
+      for addr, period, payload in SECOC_RADAR_IDLE_MSGS:
+        if self.frame % period == 0:
+          can_sends.append(CanData(addr, payload, 0))
 
     new_actuators = actuators.as_builder()
     new_actuators.torque = apply_torque / self.params.STEER_MAX

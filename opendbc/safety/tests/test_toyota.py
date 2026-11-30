@@ -453,7 +453,8 @@ class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
 
   TX_MSGS = TOYOTA_SECOC_TX_MSGS + [[0x411, 0],  # PCS_HUD
                                     [0x750, 0],  # radar diagnostic address
-                                    [0x283, 0], [0x344, 0]]  # PRE_COLLISION + PRE_COLLISION_2, radar SecOC heartbeats
+                                    [0x283, 0], [0x344, 0],  # PRE_COLLISION + PRE_COLLISION_2, radar SecOC heartbeats
+                                    [0x33E, 0], [0x366, 0], [0x494, 0], [0x4FF, 0], [0x6E9, 0], [0x6EA, 0]]  # radar frames without SecOC
   RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183)}
   FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183]}
   ECU_DISABLED = True  # the radar is knocked out with tester present on SecOC radar-ACC cars (Yaris)
@@ -474,6 +475,12 @@ class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
     # PRE_COLLISION and PRE_COLLISION_2 replace the disabled radar's SecOC heartbeats, with no AEB
     self._test_radar_idle_msg(0x283, bytes.fromhex("00000000"), secoc=True)
     self._test_radar_idle_msg(0x344, bytes.fromhex("00000100"), secoc=True)
+
+  def test_radar_idle_msgs(self):
+    # frames of the disabled radar without SecOC, with no PCS target or request
+    for addr, idle in ((0x33E, "7fc00085000100"), (0x366, "fc007fff007a00"), (0x494, "8200000000000000"),
+                       (0x4FF, "3f00000000000000"), (0x6E9, "000000000faffc76"), (0x6EA, "000001fc00000000")):
+      self._test_radar_idle_msg(addr, bytes.fromhex(idle), secoc=False)
 
   def test_343_actuation_blocked(self):
     """

@@ -40,6 +40,9 @@
   {0x750, 0, 8, .check_relay = false}, \
   /* PRE_COLLISION + PRE_COLLISION_2, the disabled radar's SecOC heartbeats */ \
   {0x283, 0, 8, .check_relay = false}, {0x344, 0, 8, .check_relay = false}, \
+  /* frames of the disabled radar without SecOC */ \
+  {0x33E, 0, 7, .check_relay = false}, {0x366, 0, 7, .check_relay = false}, {0x494, 0, 8, .check_relay = false}, \
+  {0x4FF, 0, 8, .check_relay = false}, {0x6E9, 0, 8, .check_relay = false}, {0x6EA, 0, 8, .check_relay = false}, \
   {0x343, 0, 8, .check_relay = true}, \
   {0x183, 0, 8, .check_relay = true},  /* ACC_CONTROL_2 */ \
 
@@ -265,6 +268,13 @@ static bool toyota_tx_hook(const CANPacket_t *msg) {
   } TOYOTA_SECOC_RADAR_IDLE_MSGS[] = {
     {0x283U, 4, 0x0ULL},         // PRE_COLLISION: no AEB
     {0x344U, 4, 0x00010000ULL},  // PRE_COLLISION_2: PCSOPR only
+    // frames without SecOC: no PCS target or request
+    {0x33EU, 7, 0x000001008500C07FULL},
+    {0x366U, 7, 0x00007A00FF7F00FCULL},
+    {0x494U, 8, 0x0000000000000082ULL},
+    {0x4FFU, 8, 0x000000000000003FULL},
+    {0x6E9U, 8, 0x76FCAF0F00000000ULL},
+    {0x6EAU, 8, 0x00000000FC010000ULL},
   };
 
   bool tx = true;
