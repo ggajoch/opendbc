@@ -86,6 +86,17 @@ def create_pcs_commands(packer, accel, active, mass):
   return [msg1, msg2]
 
 
+def create_pre_collision_secoc(packer):
+  return packer.make_can_msg("PRE_COLLISION", 0, {})
+
+
+def create_pre_collision_2_secoc(packer):
+  values = {
+    "PCSOPR": 1,
+  }
+  return packer.make_can_msg("PRE_COLLISION_2", 0, values)
+
+
 def create_acc_cancel_command(packer):
   values = {
     "GAS_RELEASED": 0,

@@ -38,6 +38,8 @@
   {0x411, 0, 8, .check_relay = false}, \
   /* radar diagnostic address, SecOC radar-ACC cars (Yaris) */ \
   {0x750, 0, 8, .check_relay = false}, \
+  /* PRE_COLLISION + PRE_COLLISION_2, the disabled radar's SecOC heartbeats */ \
+  {0x283, 0, 8, .check_relay = false}, {0x344, 0, 8, .check_relay = false}, \
   {0x343, 0, 8, .check_relay = true}, \
   {0x183, 0, 8, .check_relay = true},  /* ACC_CONTROL_2 */ \
 
@@ -254,6 +256,17 @@ static bool toyota_tx_hook(const CANPacket_t *msg) {
     .min_accel = -3500,  // -3.5 m/s2
   };
 
+  // frames openpilot sends in place of the disabled radar on SecOC radar-ACC cars, only with their idle data.
+  // the SecOC signed frames carry data in their first 4 bytes, the last 4 bytes are the counter and MAC
+  static const struct {
+    uint32_t addr;
+    int len;
+    uint64_t data;
+  } TOYOTA_SECOC_RADAR_IDLE_MSGS[] = {
+    {0x283U, 4, 0x0ULL},         // PRE_COLLISION: no AEB
+    {0x344U, 4, 0x00010000ULL},  // PRE_COLLISION_2: PCSOPR only
+  };
+
   bool tx = true;
 
   // Check if msg is sent on BUS 0
@@ -292,11 +305,20 @@ static bool toyota_tx_hook(const CANPacket_t *msg) {
   }
 
   // AEB: block all actuation. only used when DSU is unplugged
-  if (msg_matches(msg, 0x283U, 0U)) {
+  if (!safety_setup.toyota_secoc && msg_matches(msg, 0x283U, 0U)) {
     // only allow the checksum, which is the last byte
     bool block = GET_BYTES_64_LE(msg, 0, 6) != 0U;
     if (block) {
       tx = false;
+    }
+  }
+
+  if (safety_setup.toyota_secoc) {
+    for (int i = 0; i < SAFETY_ARRAY_LEN(TOYOTA_SECOC_RADAR_IDLE_MSGS); i++) {
+      if (msg_matches(msg, TOYOTA_SECOC_RADAR_IDLE_MSGS[i].addr, 0U) &&
+          (GET_BYTES_64_LE(msg, 0, TOYOTA_SECOC_RADAR_IDLE_MSGS[i].len) != TOYOTA_SECOC_RADAR_IDLE_MSGS[i].data)) {
+        tx = false;
+      }
     }
   }
 

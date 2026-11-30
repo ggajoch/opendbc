@@ -83,6 +83,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
     self.secoc_lka_message_counter = 0
     self.secoc_lta_message_counter = 0
     self.secoc_acc_message_counter = 0
+    self.secoc_pre_collision_message_counter = 0
+    self.secoc_pre_collision_2_message_counter = 0
     self.secoc_prev_reset_counter = 0
 
     self.enhanced_bsm = EnhancedBsmCarController()
@@ -107,6 +109,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
         self.secoc_lka_message_counter = 0
         self.secoc_lta_message_counter = 0
         self.secoc_acc_message_counter = 0
+        self.secoc_pre_collision_message_counter = 0
+        self.secoc_pre_collision_2_message_counter = 0
         self.secoc_prev_reset_counter = CS.secoc_synchronization['RESET_CNT']
 
         expected_mac = build_sync_mac(self.secoc_key, int(CS.secoc_synchronization['TRIP_CNT']), int(CS.secoc_synchronization['RESET_CNT']))
@@ -327,6 +331,19 @@ class CarController(CarControllerBase, GasInterceptorCarController):
 
     if self.CP_SP.flags & ToyotaFlagsSP.ENHANCED_BSM:
       can_sends.extend(self.enhanced_bsm.update(CS, self.frame))
+
+    # SecOC radar-ACC cars: the disabled radar also stops its signed PRE_COLLISION heartbeats and the PCM faults cruise 1 s later.
+    # Their data is constant in stock logs, also with ACC engaged. Like the radar, count from 1 after each reset counter change
+    if self.CP.flags & ToyotaFlags.SECOC.value and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
+      trip_cnt, reset_cnt = int(CS.secoc_synchronization['TRIP_CNT']), int(CS.secoc_synchronization['RESET_CNT'])
+      if self.frame % 3 == 0:
+        self.secoc_pre_collision_message_counter += 1
+        can_sends.append(add_mac(self.secoc_key, trip_cnt, reset_cnt, self.secoc_pre_collision_message_counter,
+                                 toyotacan.create_pre_collision_secoc(self.packer)))
+      if self.frame % 5 == 0:
+        self.secoc_pre_collision_2_message_counter += 1
+        can_sends.append(add_mac(self.secoc_key, trip_cnt, reset_cnt, self.secoc_pre_collision_2_message_counter,
+                                 toyotacan.create_pre_collision_2_secoc(self.packer)))
 
     new_actuators = actuators.as_builder()
     new_actuators.torque = apply_torque / self.params.STEER_MAX
