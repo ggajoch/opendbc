@@ -334,6 +334,7 @@ BO_ 1161 RSA1: 8 FCM
  SG_ BZRRQ_P : 63|2@0+ (1,0) [0|0] "" XXX
  SG_ BZRRQ_A : 61|2@0+ (1,0) [0|0] "" XXX
  SG_ SYNCID1 : 59|4@0+ (1,0) [0|0] "" XXX
+ SG_ SET_ME_1 : 45|1@0+ (1,0) [0|1] "" XXX
 
 BO_ 1162 RSA2: 8 FCM
  SG_ TSGN3 : 7|8@0+ (1,0) [0|0] "" XXX
@@ -350,6 +351,7 @@ BO_ 1162 RSA2: 8 FCM
  SG_ SPDUNT : 63|2@0+ (1,0) [0|0] "" XXX
  SG_ TSRWMSG : 61|2@0+ (1,0) [0|0] "" XXX
  SG_ SYNCID2 : 59|4@0+ (1,0) [0|0] "" XXX
+ SG_ SET_ME_1 : 45|1@0+ (1,0) [0|1] "" XXX
 
 BO_ 1163 RSA3: 8 FCM
  SG_ TSREQPD : 7|1@0+ (1,0) [0|0] "" XXX
@@ -504,7 +506,7 @@ CM_ SG_ 1042 SET_ME_X01 "empty bit on leaked dbc, always set to 1 during normal 
 CM_ SG_ 1042 SET_ME_X02 "empty bit on leaked dbc, always set to 2 during normal operations";
 CM_ SG_ 1083 STATE "when the dashboard button is pressed, the value changes from zero to non-zero";
 CM_ SG_ 1161 SPDVAL1 "Numbers 0-199 is displayed, 200-254 displays circle without number and 255 is for no limit.";
-CM_ SG_ 1161 SYNCID1 "counter from 1 to f at 1 Hz";
+CM_ SG_ 1161 SYNCID1 "counter from 1 to f at 1 Hz; on the 2020 EU Yaris it only steps when the content changes, same value as SYNCID2";
 CM_ SG_ 1161 SPDVAL2 "conditional speed value 70";
 CM_ SG_ 1162 SGNNUMP "1 if SPDVAL1 is set, otherwise 0";
 CM_ SG_ 1162 SYNCID2 "counter from 1 to f at 1 Hz";

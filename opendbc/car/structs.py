@@ -144,6 +144,7 @@ class CarControlSP:
   leadOne: 'LeadData' = field(default_factory=lambda: LeadData())
   leadTwo: 'LeadData' = field(default_factory=lambda: LeadData())
   intelligentCruiseButtonManagement: 'IntelligentCruiseButtonManagement' = field(default_factory=lambda: IntelligentCruiseButtonManagement())
+  hudSpeedLimit: float = auto_field()  # m/s for the cluster's road sign, 0: no sign
 
   @auto_dataclass
   class Param:

@@ -1,3 +1,5 @@
+import copy
+
 from opendbc.car.structs import CarParams
 
 SteerControlType = CarParams.SteerControlType
@@ -95,6 +97,29 @@ def create_pre_collision_2_secoc(packer):
     "PCSOPR": 1,
   }
   return packer.make_can_msg("PRE_COLLISION_2", 0, values)
+
+
+def create_rsa_commands(packer, stock_rsa1, stock_rsa2, speed_limit, sync_id):
+  # copy the camera's road sign frames, show speed_limit (km/h) as the only sign, or no sign for 0
+  rsa1 = copy.copy(stock_rsa1)
+  rsa1.update({
+    "TSGN1": 1 if speed_limit else 255,  # 1: speed limit, 255: no sign
+    "SPDVAL1": speed_limit,
+    "TSGNHLT1": 0,
+    "TSGNGRY1": 0,
+    "SPLSGN1": 0,
+    "SPLSGN2": 0,
+    "TSGN2": 0,
+    "TSGNHLT2": 0,
+    "TSGNGRY2": 0,
+    "SPDVAL2": 0,
+    "BZRRQ_P": 0,
+    "BZRRQ_A": 0,
+    "SYNCID1": sync_id,
+  })
+  rsa2 = copy.copy(stock_rsa2)
+  rsa2["SYNCID2"] = sync_id
+  return [packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2)]
 
 
 def create_acc_cancel_command(packer):
