@@ -452,14 +452,28 @@ class TestToyotaSecOcSafetyStockLongitudinal(TestToyotaSecOcSafetyBase, TestToyo
 class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
 
   TX_MSGS = TOYOTA_SECOC_TX_MSGS + [[0x411, 0],  # PCS_HUD
-                                    [0x750, 0]]  # radar diagnostic address
+                                    [0x750, 0],  # radar diagnostic address
+                                    [0x283, 0], [0x344, 0]]  # PRE_COLLISION + PRE_COLLISION_2, radar SecOC heartbeats
   RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183)}
   FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183]}
   ECU_DISABLED = True  # the radar is knocked out with tester present on SecOC radar-ACC cars (Yaris)
 
-  @unittest.skip("test not applicable for cars without a DSU")
+  def _test_radar_idle_msg(self, addr, idle, secoc):
+    # only the radar's idle data is allowed, any flipped bit is blocked.
+    # the last 4 bytes of SecOC frames are the counter and MAC, which can be anything
+    for controls_allowed in (True, False):
+      self.safety.set_controls_allowed(controls_allowed)
+      mac = bytes(random.randint(1, 255) for _ in range(4)) if secoc else b""
+      self.assertTrue(self._tx(libsafety_py.make_CANPacket(addr, 0, idle + mac)))
+      for i, bit in itertools.product(range(len(idle)), range(8)):
+        bad = bytearray(idle)
+        bad[i] ^= 1 << bit
+        self.assertFalse(self._tx(libsafety_py.make_CANPacket(addr, 0, bytes(bad) + mac)), f"{addr=:#x} {bad.hex()}")
+
   def test_block_aeb(self):
-    pass
+    # PRE_COLLISION and PRE_COLLISION_2 replace the disabled radar's SecOC heartbeats, with no AEB
+    self._test_radar_idle_msg(0x283, bytes.fromhex("00000000"), secoc=True)
+    self._test_radar_idle_msg(0x344, bytes.fromhex("00000100"), secoc=True)
 
   def test_343_actuation_blocked(self):
     """
