@@ -212,7 +212,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
     # handle UI messages
     fcw_alert = hud_control.visualAlert == VisualAlert.fcw
     steer_alert = hud_control.visualAlert in (VisualAlert.steerRequired, VisualAlert.ldw)
-    lead = hud_control.leadVisible or CS.out.vEgo < 12.  # at low speed we always assume the lead is present so ACC can be engaged
+    # at low speed we assume the lead is present so ACC can be engaged, but only until it is: then the cluster's lead icon is real
+    lead = hud_control.leadVisible or (CS.out.vEgo < 12. and not CS.out.cruiseState.enabled)
 
     if self.CP.openpilotLongitudinalControl:
       if self.frame % 3 == 0:
