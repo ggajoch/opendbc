@@ -99,7 +99,7 @@ def create_pre_collision_2_secoc(packer):
   return packer.make_can_msg("PRE_COLLISION_2", 0, values)
 
 
-def create_rsa_commands(packer, stock_rsa1, stock_rsa2, speed_limit, sync_id):
+def create_rsa_commands(packer, stock_rsa1, stock_rsa2, stock_rsa_pcm, speed_limit, sync_id, pcm_counter):
   # copy the camera's road sign frames, show speed_limit (km/h) as the only sign, or no sign for 0
   rsa1 = copy.copy(stock_rsa1)
   rsa1.update({
@@ -120,7 +120,12 @@ def create_rsa_commands(packer, stock_rsa1, stock_rsa2, speed_limit, sync_id):
   rsa2 = copy.copy(stock_rsa2)
   rsa2["SYNCID2"] = sync_id
   rsa_speed = {"SPDVAL": round(speed_limit * 0.4) + 3 if speed_limit else 0, "SYNCID": sync_id}
-  return [packer.make_can_msg("RSA_SPEED", 0, rsa_speed), packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2)]
+  # the PCM takes signs in 5 km/h steps up to 150
+  pcm_sign = round(speed_limit / 5) + 1 if 0 < speed_limit <= 150 else 0
+  rsa_pcm = copy.copy(stock_rsa_pcm)
+  rsa_pcm.update({"SPDVAL": pcm_sign, "SPDVAL_ON": int(pcm_sign > 0), "COUNTER": pcm_counter})
+  return [packer.make_can_msg("RSA_SPEED", 0, rsa_speed), packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2),
+          packer.make_can_msg("RSA_PCM", 0, rsa_pcm)]
 
 
 def create_acc_cancel_command(packer):
