@@ -493,5 +493,30 @@ class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
         should_tx = np.isclose(accel, self.INACTIVE_ACCEL, atol=0.0001)
         self.assertEqual(should_tx, self._tx(self._accel_msg_343(accel)))
         self.assertEqual(should_tx, self._tx(self._accel_msg_343(accel, cancel_req=1)))
+class TestToyotaSecOcCamButtonsSafetyBase(TestToyotaSecOcSafetyBase):
+  # SecOC radar-ACC cars (Yaris): MADS follows the LKAS button the camera passes to the radar on bus 1
+
+  SAFETY_PARAM_SP = ToyotaSafetyFlagsSP.CAM_BUTTONS
+
+  def _lkas_button_msg(self, enabled):
+    # CAM_BUTTONS: distance button in the high nibble, LKAS in the low one, 1 released, 2 pressed
+    return libsafety_py.make_CANPacket(0x101, 1, bytes([0x10 | (2 if enabled else 1), 0, 0, 0, 0, 0]))
+
+  def test_cam_buttons_need_secoc(self):
+    # the flag alone (no SecOC) does not read bus 1
+    self.safety.set_safety_hooks(CarParams.SafetyModel.toyota, self.EPS_SCALE)
+    self.safety.set_mads_button_press(-1)
+    self._rx(self._lkas_button_msg(True))
+    self.assertEqual(-1, self.safety.get_mads_button_press())
+
+
+class TestToyotaSecOcCamButtonsSafety(TestToyotaSecOcCamButtonsSafetyBase, TestToyotaSecOcSafety):
+  pass
+
+
+class TestToyotaSecOcCamButtonsSafetyStockLongitudinal(TestToyotaSecOcCamButtonsSafetyBase, TestToyotaSecOcSafetyStockLongitudinal):
+  pass
+
+
 if __name__ == "__main__":
   unittest.main()
