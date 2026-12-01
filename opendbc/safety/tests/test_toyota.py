@@ -14,7 +14,7 @@ from opendbc.safety.tests.common import CANPackerSafety
 from opendbc.safety.tests.gas_interceptor_common import GasInterceptorSafetyTest
 
 TOYOTA_COMMON_TX_MSGS = [[0x2E4, 0], [0x191, 0], [0x412, 0], [0x343, 0], [0x1D2, 0]]  # LKAS + LTA + ACC & PCM cancel cmds
-TOYOTA_SECOC_TX_MSGS = [[0x131, 0], [0x183, 0], [0x36D, 0], [0x489, 0], [0x48A, 0]] + TOYOTA_COMMON_TX_MSGS
+TOYOTA_SECOC_TX_MSGS = [[0x131, 0], [0x183, 0], [0x36D, 0], [0x489, 0], [0x48A, 0], [0x6EF, 0]] + TOYOTA_COMMON_TX_MSGS
 TOYOTA_COMMON_LONG_TX_MSGS = [[0x283, 0], [0x2E6, 0], [0x2E7, 0], [0x33E, 0], [0x344, 0], [0x365, 0], [0x366, 0], [0x4CB, 0],  # DSU bus 0
                               [0x128, 1], [0x141, 1], [0x160, 1], [0x161, 1], [0x470, 1],  # DSU bus 1
                               [0x411, 0],  # PCS_HUD
@@ -405,8 +405,8 @@ class TestToyotaSecOcSafetyBase(TestToyotaSafetyBase):
   DBC = "toyota_secoc_pt_generated"
 
   TX_MSGS = TOYOTA_SECOC_TX_MSGS
-  RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x36D, 0x489, 0x48A)}
-  FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x36D, 0x489, 0x48A]}
+  RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x36D, 0x489, 0x48A, 0x6EF)}
+  FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x36D, 0x489, 0x48A, 0x6EF]}
   ECU_DISABLED = False
 
   @property
@@ -455,8 +455,8 @@ class TestToyotaSecOcSafety(TestToyotaSecOcSafetyBase):
                                     [0x750, 0],  # radar diagnostic address
                                     [0x283, 0], [0x344, 0],  # PRE_COLLISION + PRE_COLLISION_2, radar SecOC heartbeats
                                     [0x33E, 0], [0x366, 0], [0x494, 0], [0x4FF, 0], [0x6E9, 0], [0x6EA, 0]]  # radar frames without SecOC
-  RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183, 0x36D, 0x489, 0x48A)}
-  FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183, 0x36D, 0x489, 0x48A]}
+  RELAY_MALFUNCTION_ADDRS = {0: (0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183, 0x36D, 0x489, 0x48A, 0x6EF)}
+  FWD_BLACKLISTED_ADDRS = {2: [0x2E4, 0x191, 0x412, 0x131, 0x343, 0x183, 0x36D, 0x489, 0x48A, 0x6EF]}
   ECU_DISABLED = True  # the radar is knocked out with tester present on SecOC radar-ACC cars (Yaris)
 
   def _test_radar_idle_msg(self, addr, idle, secoc):

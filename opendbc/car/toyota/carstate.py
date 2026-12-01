@@ -57,6 +57,7 @@ class CarState(CarStateBase, CarStateExt):
     self.lkas_hud = {}
     self.rsa1 = {}
     self.rsa2 = {}
+    self.rsa_pcm = {}
     self.gvc = 0.0
     self.secoc_synchronization = None
 
@@ -190,6 +191,7 @@ class CarState(CarStateBase, CarStateExt):
     if self.CP.flags & ToyotaFlags.SECOC:
       self.rsa1 = copy.copy(cp_cam.vl["RSA1"])
       self.rsa2 = copy.copy(cp_cam.vl["RSA2"])
+      self.rsa_pcm = copy.copy(cp_cam.vl["RSA_PCM"])
 
     if not (self.CP.flags & ToyotaFlags.UNSUPPORTED_DSU):
       self.pcm_follow_distance = cp.vl["PCM_CRUISE_2"]["PCM_FOLLOW_DISTANCE"]
@@ -251,6 +253,7 @@ class CarState(CarStateBase, CarStateExt):
     cam_messages = [
       ("RSA1", 0),
       ("RSA2", 0),
+      ("RSA_PCM", 0),
     ]
 
     parsers = {

@@ -1,8 +1,10 @@
 import unittest
 
+from opendbc.can import CANPacker
 from opendbc.car import Bus
 from opendbc.car.structs import CarParams
 from opendbc.car.fw_versions import build_fw_dict
+from opendbc.car.toyota import toyotacan
 from opendbc.car.toyota.fingerprints import FW_VERSIONS
 from opendbc.car.toyota.values import CAR, DBC, ToyotaFlags, FW_QUERY_CONFIG, PLATFORM_CODE_ECUS, \
                                                   FUZZY_EXCLUDED_PLATFORMS, get_platform_codes, match_fw_to_car_fuzzy
@@ -166,3 +168,17 @@ class TestToyotaFingerprint(unittest.TestCase):
         platforms_with_shared_codes |= {str(platform), *matches}
 
     assert platforms_with_shared_codes == FUZZY_EXCLUDED_PLATFORMS, (len(platforms_with_shared_codes), len(FW_VERSIONS))
+
+
+class TestToyotaRoadSign(unittest.TestCase):
+  def test_rsa_pcm(self):
+    # 0x6EF from the 2020 EU Yaris camera (routes 0x2f, 0x33): our copy for the PCM must match it byte for byte
+    packer = CANPacker(DBC[CAR.TOYOTA_YARIS][Bus.pt])
+    stock = {"STATE": 10, "UNKNOWN": 0x80}
+    for speed_limit, counter, frame in ((70, 0, "000078001580000a"), (50, 3, "00005800d58000aa"), (80, 3, "00008800d58000da"),
+                                        (0, 0, "0000000014800091"),
+                                        (73, 1, "0000800055800052"),  # 5 km/h steps
+                                        (160, 1, "00000000548000d1")):  # above 150: no sign
+      msgs = toyotacan.create_rsa_commands(packer, {}, {}, stock, speed_limit, 1, counter)
+      dat = next(m for m in msgs if m[0] == 0x6EF)[1]
+      assert dat.hex() == frame, (speed_limit, counter, dat.hex())

@@ -91,6 +91,7 @@ class CarController(CarControllerBase, GasInterceptorCarController):
     self.rsa_sync_id = 0
     self.rsa_content = None
     self.rsa_change_frame = 0
+    self.rsa_pcm_counter = 0
 
   def update(self, CC, CC_SP, CS, now_nanos):
     actuators = CC.actuators
@@ -330,7 +331,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
       if (self.frame % 100 == 0 or send_ui) and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
         can_sends.append(toyotacan.create_fcw_command(self.packer, fcw_alert))
 
-    # *** road sign: on SecOC cars panda blocks the camera's RSA frames and their copy 0x36D, the cluster shows openpilot's value or no sign ***
+    # *** road sign: on SecOC cars panda blocks the camera's RSA frames, their copy 0x36D and the PCM's copy 0x6EF,
+    # so the cluster and the PCM (sign arrows, SET/RES taking the sign) get openpilot's value or no sign ***
     if self.CP.flags & ToyotaFlags.SECOC.value:
       speed_limit = min(round(CC_SP.hudSpeedLimit * CV.MS_TO_KPH), 199) if CC_SP.hudSpeedLimit > 0 else 0
       rsa_content = (speed_limit, tuple(v for k, v in sorted(CS.rsa2.items()) if k != "SYNCID2"))
@@ -342,7 +344,9 @@ class CarController(CarControllerBase, GasInterceptorCarController):
         self.rsa_change_frame = self.frame
       # like the camera: a new sign now and again 0.25 s later, then once a second
       if self.frame % 100 == 0 or send_rsa or self.frame - self.rsa_change_frame == 25:
-        can_sends.extend(toyotacan.create_rsa_commands(self.packer, CS.rsa1, CS.rsa2, speed_limit, self.rsa_sync_id))
+        self.rsa_pcm_counter = (self.rsa_pcm_counter + 1) % 4
+        can_sends.extend(toyotacan.create_rsa_commands(self.packer, CS.rsa1, CS.rsa2, CS.rsa_pcm, speed_limit, self.rsa_sync_id,
+                                                       self.rsa_pcm_counter))
 
     # keep radar disabled
     if self.frame % 20 == 0 and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
