@@ -30,6 +30,10 @@ ACCEL_PID_UNWIND = 0.03 * DT_CTRL * 3  # m/s^2 / frame
 
 MAX_PITCH_COMPENSATION = 1.5  # m/s^2
 
+# SecOC radar-ACC cars (Yaris): at a stop the PCM holds the car until the request reaches about 0.5 m/s^2,
+# the stock radar launches from about 0.6 (rlogs 2026-12-01)
+SECOC_RADAR_START_ACCEL = 0.6  # m/s^2
+
 # LKA limits
 # EPS faults if you apply torque while the steering rate is above 100 deg/s for too long
 MAX_STEER_RATE = 100  # deg/s
@@ -224,8 +228,14 @@ class CarController(CarControllerBase, GasInterceptorCarController):
           else:
             self.distance_button = 0
 
+        # leaving a stop: ask for enough to make the PCM release the car, and don't wind up the PID against the held brakes
+        hold_at_stop = bool(self.CP.flags & ToyotaFlags.SECOC.value and self.CP.flags & ToyotaFlags.RADAR_ACC.value) and CS.out.standstill
+        accel = actuators.accel
+        if hold_at_stop and actuators.longControlState == LongCtrlState.pid and accel > 0.:
+          accel = max(accel, SECOC_RADAR_START_ACCEL)
+
         # internal PCM gas command can get stuck unwinding from negative accel so we apply a generous rate limit
-        pcm_accel_cmd = actuators.accel
+        pcm_accel_cmd = accel
         if CC.longActive:
           pcm_accel_cmd = rate_limit(pcm_accel_cmd, self.prev_accel, ACCEL_WINDDOWN_LIMIT, ACCEL_WINDUP_LIMIT)
         self.prev_accel = pcm_accel_cmd
@@ -266,19 +276,19 @@ class CarController(CarControllerBase, GasInterceptorCarController):
           pcm_accel_cmd = self.long_pid.update(error_future,
                                                speed=CS.out.vEgo,
                                                feedforward=pcm_accel_cmd,
-                                               freeze_integrator=actuators.longControlState != LongCtrlState.pid)
+                                               freeze_integrator=actuators.longControlState != LongCtrlState.pid or hold_at_stop)
         else:
           self.long_pid.reset()
 
         # Along with rate limiting positive jerk above, this greatly improves gas response time
         # Consider the net acceleration request that the PCM should be applying (pitch included)
-        net_acceleration_request_min = min(actuators.accel + accel_due_to_pitch, net_acceleration_request)
+        net_acceleration_request_min = min(accel + accel_due_to_pitch, net_acceleration_request)
         if net_acceleration_request_min < 0.2 or stopping or not CC.longActive:
           self.permit_braking = True
         elif net_acceleration_request_min > 0.3:
           self.permit_braking = False
 
-        pcm_accel_cmd = pcm_accel_cmd if self.CP.carFingerprint in TSS2_CAR else actuators.accel
+        pcm_accel_cmd = pcm_accel_cmd if self.CP.carFingerprint in TSS2_CAR else accel
         pcm_accel_cmd = float(np.clip(pcm_accel_cmd, self.params.ACCEL_MIN, self.params.ACCEL_MAX))
 
         main_accel_cmd = 0. if self.CP.flags & ToyotaFlags.SECOC.value else pcm_accel_cmd

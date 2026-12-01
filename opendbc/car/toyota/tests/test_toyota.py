@@ -1,14 +1,16 @@
 import unittest
 
-from opendbc.car import Bus
+from opendbc.car import Bus, DT_CTRL, structs
 from opendbc.car.structs import CarParams
 from opendbc.car.fw_versions import build_fw_dict
 from opendbc.car.toyota.fingerprints import FW_VERSIONS
 from opendbc.car.toyota.values import CAR, DBC, ToyotaFlags, FW_QUERY_CONFIG, PLATFORM_CODE_ECUS, \
                                                   FUZZY_EXCLUDED_PLATFORMS, get_platform_codes, match_fw_to_car_fuzzy
+from opendbc.car.toyota.interface import CarInterface
 from opendbc.testing import fuzzy_test
 
 Ecu = CarParams.Ecu
+LongCtrlState = structs.CarControl.Actuators.LongControlState
 
 
 def check_fw_version(fw_version: bytes) -> bool:
@@ -166,3 +168,35 @@ class TestToyotaFingerprint(unittest.TestCase):
         platforms_with_shared_codes |= {str(platform), *matches}
 
     assert platforms_with_shared_codes == FUZZY_EXCLUDED_PLATFORMS, (len(platforms_with_shared_codes), len(FW_VERSIONS))
+
+
+class TestToyotaSecOcRadarLaunch(unittest.TestCase):
+  # stopped car (no wheel speed frames = standstill), openpilot long on the Yaris (SecOC, radar ACC, radar disabled)
+  def run_launch(self, accel, long_control_state, frames=150):
+    fingerprints = dict.fromkeys(range(7), {})
+    CP = CarInterface.get_params(CAR.TOYOTA_YARIS, fingerprints, [], alpha_long=True, is_release=False, docs=False)
+    CP_SP = CarInterface.get_params_sp(CP, CAR.TOYOTA_YARIS, fingerprints, [], alpha_long=True, is_release_sp=False, docs=False)
+    CI = CarInterface(CP, CP_SP)
+    CC = structs.CarControl(enabled=True, longActive=True)
+    CC.actuators.accel = accel
+    CC.actuators.longControlState = long_control_state
+    cmds = []
+    for frame in range(frames):
+      CI.update([])
+      _, sends = CI.apply(CC.as_reader(), structs.CarControlSP(), int(frame * DT_CTRL * 1e9))
+      cmds += [int.from_bytes(dat[:2], 'big', signed=True) * 0.001 for addr, dat, _ in sends if addr == 0x183]  # ACC_CONTROL_2.ACCEL_CMD
+    return CI, cmds
+
+  def test_launch_from_stop(self):
+    CI, cmds = self.run_launch(0.2, LongCtrlState.pid)
+    assert CI.CP.flags & ToyotaFlags.SECOC and CI.CP.flags & ToyotaFlags.RADAR_ACC and CI.CP.openpilotLongitudinalControl
+    assert CI.CS.out.standstill
+    # the small request is raised to the start accel, the PID integral stays at zero against the held brakes
+    assert abs(cmds[-1] - 0.6) < 0.002, cmds[-5:]
+    assert CI.CC.long_pid.i == 0.0
+
+    # no launch: stopping, or the planner wants to stay
+    _, cmds = self.run_launch(-0.5, LongCtrlState.pid)
+    assert abs(cmds[-1] + 0.5) < 0.002, cmds[-5:]
+    _, cmds = self.run_launch(0.2, LongCtrlState.stopping)
+    assert abs(cmds[-1] - 0.2) < 0.002, cmds[-5:]
