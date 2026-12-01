@@ -521,7 +521,7 @@ CM_ SG_ 1042 SET_ME_X02 "empty bit on leaked dbc, always set to 2 during normal 
 CM_ SG_ 1083 STATE "when the dashboard button is pressed, the value changes from zero to non-zero";
 CM_ SG_ 877 SPDVAL "speed sign of RSA1 as km/h * 0.4 + 3 (40: 19, 70: 31), 0: no sign; the cluster reads it besides RSA1 (2020 EU Yaris)";
 CM_ SG_ 877 SYNCID "same value as SYNCID1";
-CM_ BO_ 1775 "Road sign for the PCM, once a second: its sign arrows, the green ring and SET/RES taking the sign follow this, the cluster draws RSA1 and 0x36D (2020 EU Yaris)";
+CM_ BO_ 1775 "Road sign for the PCM, once a second: its sign arrows, the green ring and holding SET/RES to take the sign follow this; with no sign SET/RES steps by 5. The cluster draws RSA1 and 0x36D (2020 EU Yaris)";
 CM_ SG_ 1775 SPDVAL "speed sign as km/h / 5 + 1 (40: 9, 70: 15), 0: no sign";
 CM_ SG_ 1775 SPDVAL_ON "1 while SPDVAL holds a sign";
 CM_ SG_ 1775 STATE "10 while running, 8 in the first frame after camera start";

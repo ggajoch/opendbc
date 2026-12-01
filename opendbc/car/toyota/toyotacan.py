@@ -120,10 +120,9 @@ def create_rsa_commands(packer, stock_rsa1, stock_rsa2, stock_rsa_pcm, speed_lim
   rsa2 = copy.copy(stock_rsa2)
   rsa2["SYNCID2"] = sync_id
   rsa_speed = {"SPDVAL": round(speed_limit * 0.4) + 3 if speed_limit else 0, "SYNCID": sync_id}
-  # the PCM takes signs in 5 km/h steps up to 150
-  pcm_sign = round(speed_limit / 5) + 1 if 0 < speed_limit <= 150 else 0
+  # the PCM gets no sign: holding SET/RES then steps the set speed by 5 instead of taking the sign
   rsa_pcm = copy.copy(stock_rsa_pcm)
-  rsa_pcm.update({"SPDVAL": pcm_sign, "SPDVAL_ON": int(pcm_sign > 0), "COUNTER": pcm_counter})
+  rsa_pcm.update({"SPDVAL": 0, "SPDVAL_ON": 0, "COUNTER": pcm_counter})
   return [packer.make_can_msg("RSA_SPEED", 0, rsa_speed), packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2),
           packer.make_can_msg("RSA_PCM", 0, rsa_pcm)]
 
