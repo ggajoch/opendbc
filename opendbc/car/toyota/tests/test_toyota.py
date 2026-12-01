@@ -172,13 +172,12 @@ class TestToyotaFingerprint(unittest.TestCase):
 
 class TestToyotaRoadSign(unittest.TestCase):
   def test_rsa_pcm(self):
-    # 0x6EF from the 2020 EU Yaris camera (routes 0x2f, 0x33): our copy for the PCM must match it byte for byte
+    # the PCM never gets a sign, whatever the cluster shows: our 0x6EF must match the 2020 EU Yaris camera's
+    # no-sign frames (routes 0x2f, 0x33) byte for byte
     packer = CANPacker(DBC[CAR.TOYOTA_YARIS][Bus.pt])
     stock = {"STATE": 10, "UNKNOWN": 0x80}
-    for speed_limit, counter, frame in ((70, 0, "000078001580000a"), (50, 3, "00005800d58000aa"), (80, 3, "00008800d58000da"),
-                                        (0, 0, "0000000014800091"),
-                                        (73, 1, "0000800055800052"),  # 5 km/h steps
-                                        (160, 1, "00000000548000d1")):  # above 150: no sign
+    for speed_limit, counter, frame in ((0, 0, "0000000014800091"), (0, 1, "00000000548000d1"),
+                                        (70, 2, "0000000094800011"), (75, 3, "00000000d4800051")):
       msgs = toyotacan.create_rsa_commands(packer, {}, {}, stock, speed_limit, 1, counter)
       dat = next(m for m in msgs if m[0] == 0x6EF)[1]
       assert dat.hex() == frame, (speed_limit, counter, dat.hex())

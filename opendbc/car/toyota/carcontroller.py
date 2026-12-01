@@ -331,8 +331,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
       if (self.frame % 100 == 0 or send_ui) and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
         can_sends.append(toyotacan.create_fcw_command(self.packer, fcw_alert))
 
-    # *** road sign: on SecOC cars panda blocks the camera's RSA frames, their copy 0x36D and the PCM's copy 0x6EF,
-    # so the cluster and the PCM (sign arrows, SET/RES taking the sign) get openpilot's value or no sign ***
+    # *** road sign: on SecOC cars panda blocks the camera's RSA frames, their copy 0x36D and the PCM's copy 0x6EF.
+    # The cluster shows openpilot's value or no sign, the PCM never gets a sign (no sign arrows, SET/RES does not take it) ***
     if self.CP.flags & ToyotaFlags.SECOC.value:
       speed_limit = min(round(CC_SP.hudSpeedLimit * CV.MS_TO_KPH), 199) if CC_SP.hudSpeedLimit > 0 else 0
       rsa_content = (speed_limit, tuple(v for k, v in sorted(CS.rsa2.items()) if k != "SYNCID2"))
