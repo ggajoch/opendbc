@@ -407,6 +407,7 @@ typedef struct {
   bool toyota_stock_longitudinal;
   bool toyota_lta;
   bool toyota_enhanced_bsm;
+  bool toyota_cam_buttons;  // LKAS button read from the camera-radar link (SecOC radar-ACC cars)
   int toyota_dbc_eps_torque_factor;   // conversion factor for STEER_TORQUE_EPS in %: see dbc file
 
   bool volkswagen_longitudinal;

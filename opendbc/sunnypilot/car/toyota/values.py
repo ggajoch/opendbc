@@ -27,3 +27,4 @@ class ToyotaSafetyFlagsSP:
   UNSUPPORTED_DSU = 1
   GAS_INTERCEPTOR = 2
   ENHANCED_BSM = 4
+  CAM_BUTTONS = 1024  # panda reads the LKAS button on the camera-radar link for MADS. High bit, upstream takes the low ones
