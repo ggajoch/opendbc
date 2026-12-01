@@ -1,8 +1,10 @@
 import unittest
 
+from opendbc.can import CANPacker
 from opendbc.car import Bus, DT_CTRL, structs
 from opendbc.car.structs import CarParams
 from opendbc.car.fw_versions import build_fw_dict
+from opendbc.car.toyota import toyotacan
 from opendbc.car.toyota.fingerprints import FW_VERSIONS
 from opendbc.car.toyota.values import CAR, DBC, ToyotaFlags, FW_QUERY_CONFIG, PLATFORM_CODE_ECUS, \
                                                   FUZZY_EXCLUDED_PLATFORMS, get_platform_codes, match_fw_to_car_fuzzy
@@ -200,3 +202,16 @@ class TestToyotaSecOcRadarLaunch(unittest.TestCase):
     assert abs(cmds[-1] + 0.5) < 0.002, cmds[-5:]
     _, cmds = self.run_launch(0.2, LongCtrlState.stopping)
     assert abs(cmds[-1] - 0.2) < 0.002, cmds[-5:]
+
+
+class TestToyotaRoadSign(unittest.TestCase):
+  def test_rsa_pcm(self):
+    # the PCM never gets a sign, whatever the cluster shows: our 0x6EF must match the 2020 EU Yaris camera's
+    # no-sign frames (routes 0x2f, 0x33) byte for byte
+    packer = CANPacker(DBC[CAR.TOYOTA_YARIS][Bus.pt])
+    stock = {"STATE": 10, "UNKNOWN": 0x80}
+    for speed_limit, counter, frame in ((0, 0, "0000000014800091"), (0, 1, "00000000548000d1"),
+                                        (70, 2, "0000000094800011"), (75, 3, "00000000d4800051")):
+      msgs = toyotacan.create_rsa_commands(packer, {}, {}, stock, speed_limit, 1, counter)
+      dat = next(m for m in msgs if m[0] == 0x6EF)[1]
+      assert dat.hex() == frame, (speed_limit, counter, dat.hex())

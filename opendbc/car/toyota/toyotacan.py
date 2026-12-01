@@ -99,7 +99,7 @@ def create_pre_collision_2_secoc(packer):
   return packer.make_can_msg("PRE_COLLISION_2", 0, values)
 
 
-def create_rsa_commands(packer, stock_rsa1, stock_rsa2, speed_limit, sync_id):
+def create_rsa_commands(packer, stock_rsa1, stock_rsa2, stock_rsa_pcm, speed_limit, sync_id, pcm_counter):
   # copy the camera's road sign frames, show speed_limit (km/h) as the only sign, or no sign for 0
   rsa1 = copy.copy(stock_rsa1)
   rsa1.update({
@@ -120,7 +120,11 @@ def create_rsa_commands(packer, stock_rsa1, stock_rsa2, speed_limit, sync_id):
   rsa2 = copy.copy(stock_rsa2)
   rsa2["SYNCID2"] = sync_id
   rsa_speed = {"SPDVAL": round(speed_limit * 0.4) + 3 if speed_limit else 0, "SYNCID": sync_id}
-  return [packer.make_can_msg("RSA_SPEED", 0, rsa_speed), packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2)]
+  # the PCM gets no sign: holding SET/RES then steps the set speed by 5 instead of taking the sign
+  rsa_pcm = copy.copy(stock_rsa_pcm)
+  rsa_pcm.update({"SPDVAL": 0, "SPDVAL_ON": 0, "COUNTER": pcm_counter})
+  return [packer.make_can_msg("RSA_SPEED", 0, rsa_speed), packer.make_can_msg("RSA1", 0, rsa1), packer.make_can_msg("RSA2", 0, rsa2),
+          packer.make_can_msg("RSA_PCM", 0, rsa_pcm)]
 
 
 def create_acc_cancel_command(packer):
@@ -147,13 +151,15 @@ def create_fcw_command(packer, fcw):
   return packer.make_can_msg("PCS_HUD", 0, values)
 
 
-def create_ui_command(packer, steer, chime, left_line, right_line, left_lane_depart, right_lane_depart, enabled, stock_lkas_hud):
+def create_ui_command(packer, steer, chime, left_line, right_line, left_lane_depart, right_lane_depart, enabled, stock_lkas_hud,
+                      follow_up=False):
   values = {
     "TWO_BEEPS": chime,
     "LDA_ALERT": steer,
     "RIGHT_LINE": 3 if right_lane_depart else 1 if right_line else 2,
     "LEFT_LINE": 3 if left_lane_depart else 1 if left_line else 2,
     "BARRIERS": 1 if enabled else 0,
+    "LTA_FOLLOW_UP": 1 if follow_up else 0,
 
     # static signals
     "SET_ME_X02": 2,

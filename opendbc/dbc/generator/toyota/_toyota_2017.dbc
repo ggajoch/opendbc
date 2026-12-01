@@ -279,6 +279,7 @@ BO_ 1042 LKAS_HUD: 8 DSU
  SG_ LDA_MESSAGES : 23|3@0+ (1,0) [0|1] "" XXX
  SG_ LDA_ON_MESSAGE : 31|2@0+ (1,0) [0|3] "" XXX
  SG_ REPEATED_BEEPS : 32|1@0+ (1,0) [0|1] "" XXX
+ SG_ LTA_FOLLOW_UP : 38|1@0+ (1,0) [0|1] "" XXX
  SG_ LANE_SWAY_TOGGLE : 43|1@0+ (1,0) [0|1] "" XXX
  SG_ LANE_SWAY_SENSITIVITY : 45|2@0+ (1,0) [0|3] "" XXX
  SG_ TAKE_CONTROL : 46|1@0+ (1,0) [0|1] "" XXX
@@ -323,6 +324,14 @@ BO_ 1083 AUTOPARK_STATUS: 8 IPAS
 BO_ 877 RSA_SPEED: 8 FCM
  SG_ SPDVAL : 23|8@0+ (1,0) [0|255] "" XXX
  SG_ SYNCID : 59|4@0+ (1,0) [0|15] "" XXX
+
+BO_ 1775 RSA_PCM: 8 FCM
+ SG_ SPDVAL : 23|5@0+ (1,0) [0|31] "" XXX
+ SG_ SPDVAL_ON : 32|1@0+ (1,0) [0|1] "" XXX
+ SG_ STATE : 37|5@0+ (1,0) [0|31] "" XXX
+ SG_ COUNTER : 39|2@0+ (1,0) [0|3] "" XXX
+ SG_ UNKNOWN : 47|8@0+ (1,0) [0|255] "" XXX
+ SG_ CHECKSUM : 63|8@0+ (1,0) [0|255] "" XXX
 
 BO_ 1161 RSA1: 8 FCM
  SG_ TSGN1 : 7|8@0+ (1,0) [0|0] "" XXX
@@ -498,6 +507,7 @@ CM_ SG_ 1042 LDW_EXIST "Unclear what this is, it's usually set to 0";
 CM_ SG_ 1042 LDA_SENSITIVITY "LDA Sensitivity";
 CM_ SG_ 1042 LDA_ON_MESSAGE "Display LDA Turned ON message";
 CM_ SG_ 1042 REPEATED_BEEPS "LDA audible warning";
+CM_ SG_ 1042 LTA_FOLLOW_UP "LTA follow-up cruising display: three dots under the distance bars (RAV4, ds-sebastian/toyota-openpilot-research docs 07)";
 CM_ SG_ 1042 LDA_UNAVAILABLE_QUIET "LDA toggles and sensitivity settings are greyed out if set to 1";
 CM_ SG_ 1042 LDA_MESSAGES "Various LDA Messages";
 CM_ SG_ 1042 LDA_FRONT_CAMERA_BLOCKED "originally LDAFCVB, LDA related settings are greyed out if set to 1";
@@ -511,6 +521,11 @@ CM_ SG_ 1042 SET_ME_X02 "empty bit on leaked dbc, always set to 2 during normal 
 CM_ SG_ 1083 STATE "when the dashboard button is pressed, the value changes from zero to non-zero";
 CM_ SG_ 877 SPDVAL "speed sign of RSA1 as km/h * 0.4 + 3 (40: 19, 70: 31), 0: no sign; the cluster reads it besides RSA1 (2020 EU Yaris)";
 CM_ SG_ 877 SYNCID "same value as SYNCID1";
+CM_ BO_ 1775 "Road sign for the PCM, once a second: its sign arrows, the green ring and holding SET/RES to take the sign follow this; with no sign SET/RES steps by 5. The cluster draws RSA1 and 0x36D (2020 EU Yaris)";
+CM_ SG_ 1775 SPDVAL "speed sign as km/h / 5 + 1 (40: 9, 70: 15), 0: no sign";
+CM_ SG_ 1775 SPDVAL_ON "1 while SPDVAL holds a sign";
+CM_ SG_ 1775 STATE "10 while running, 8 in the first frame after camera start";
+CM_ SG_ 1775 UNKNOWN "always 0x80";
 CM_ SG_ 1161 SPDVAL1 "Numbers 0-199 is displayed, 200-254 displays circle without number and 255 is for no limit.";
 CM_ SG_ 1161 SYNCID1 "counter from 1 to f at 1 Hz; on the 2020 EU Yaris it only steps when the content changes, same value as SYNCID2";
 CM_ SG_ 1161 SPDVAL2 "conditional speed value 70";

@@ -25,3 +25,4 @@ class ToyotaSafetyFlagsSP:
   DEFAULT = 0
   UNSUPPORTED_DSU = 1
   GAS_INTERCEPTOR = 2
+  CAM_BUTTONS = 4  # panda reads the LKAS button on the camera-radar link for MADS

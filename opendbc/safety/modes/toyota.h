@@ -16,8 +16,9 @@
   TOYOTA_BASE_TX_MSGS \
   {0x2E4, 0, 8, .check_relay = true}, {0x131, 0, 8, .check_relay = true}, \
   {0x343, 0, 8, .check_relay = false},  /* ACC cancel cmd */ \
-  /* road sign (0x36D, RSA1, RSA2): openpilot's speed limit replaces the camera's sign */ \
+  /* road sign (0x36D, RSA1, RSA2, the PCM's copy 0x6EF): openpilot's speed limit replaces the camera's sign */ \
   {0x36D, 0, 8, .check_relay = true}, {0x489, 0, 8, .check_relay = true}, {0x48A, 0, 8, .check_relay = true}, \
+  {0x6EF, 0, 8, .check_relay = true}, \
 
 #define TOYOTA_COMMON_LONG_TX_MSGS \
   TOYOTA_COMMON_TX_MSGS \
@@ -67,6 +68,10 @@
   {.msg = {{0x176, 0, 8, 32U, .ignore_counter = true, .ignore_quality_flag = true}, { 0 }, { 0 }}},                           \
   {.msg = {{0x116, 0, 8, 42U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, { 0 }, { 0 }}},  \
   {.msg = {{0x101, 0, 8, 50U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, { 0 }, { 0 }}},  \
+
+// CAM_BUTTONS: steering wheel buttons the camera passes to the radar on their private bus (2020 EU Yaris)
+#define TOYOTA_CAM_BUTTONS_ADDR_CHECK                                                                                                      \
+  {.msg = {{0x101, 1, 6, 10U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, { 0 }, { 0 }}},  \
 
 #define TOYOTA_PCM_CRUISE_2_ADDR_CHECK                                                                                                     \
   {.msg = {{0x1D3, 0, 8, 33U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, { 0 }, { 0 }}},  \
@@ -143,6 +148,11 @@ static void toyota_rx_hook(const CANPacket_t *msg) {
       int angle_meas_new = to_signed(GET_BYTES_BE(msg, 3, 2), 16);
       update_sample(&safety.angle_meas, angle_meas_new);
     }
+  }
+
+  // MADS: the LKAS button (CAM_BUTTONS.LKAS_BTN, 1 released, 2 pressed)
+  if (safety_setup.toyota_cam_buttons && msg_matches(msg, 0x101U, 1U)) {
+    safety.mads_button_press = ((msg->data[0] & 0xFU) == 2U) ? MADS_BUTTON_PRESSED : MADS_BUTTON_NOT_PRESSED;
   }
 
   // enter controls on rising edge of ACC, exit controls on ACC off
@@ -460,6 +470,7 @@ static safety_config toyota_init(uint16_t param) {
 
   const uint16_t TOYOTA_PARAM_SP_UNSUPPORTED_DSU = 1;
   const uint16_t TOYTOA_PARAM_SP_GAS_INTERCEPTOR = 2;
+  const uint16_t TOYOTA_PARAM_SP_CAM_BUTTONS = 4;
 
 #ifdef ALLOW_DEBUG
   const uint32_t TOYOTA_PARAM_SECOC = 8UL << TOYOTA_PARAM_OFFSET;
@@ -474,6 +485,7 @@ static safety_config toyota_init(uint16_t param) {
 
   const bool toyota_unsupported_dsu = GET_FLAG(safety_setup.current_safety_param_sp, TOYOTA_PARAM_SP_UNSUPPORTED_DSU);
   safety_setup.enable_gas_interceptor = GET_FLAG(safety_setup.current_safety_param_sp, TOYTOA_PARAM_SP_GAS_INTERCEPTOR);
+  safety_setup.toyota_cam_buttons = safety_setup.toyota_secoc && GET_FLAG(safety_setup.current_safety_param_sp, TOYOTA_PARAM_SP_CAM_BUTTONS);
 
   // gas interceptor should not be used if openpilot is not controlling longitudinal or is a TSK car
   if (safety_setup.toyota_stock_longitudinal || safety_setup.toyota_secoc) {
@@ -495,7 +507,15 @@ static safety_config toyota_init(uint16_t param) {
     }
   }
 
-  if (safety_setup.toyota_secoc) {
+  if (safety_setup.toyota_cam_buttons) {
+    static const RxCheck toyota_secoc_cam_buttons_rx_checks[] = {
+      TOYOTA_SECOC_RX_CHECKS
+      TOYOTA_PCM_CRUISE_2_ADDR_CHECK
+      TOYOTA_CAM_BUTTONS_ADDR_CHECK
+    };
+
+    SET_RX_CHECKS(toyota_secoc_cam_buttons_rx_checks, ret);
+  } else if (safety_setup.toyota_secoc) {
     static const RxCheck toyota_secoc_rx_checks[] = {
       TOYOTA_SECOC_RX_CHECKS
       TOYOTA_PCM_CRUISE_2_ADDR_CHECK
