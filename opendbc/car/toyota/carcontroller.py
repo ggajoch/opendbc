@@ -235,6 +235,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
         accel = actuators.accel
         if hold_at_stop and actuators.longControlState == LongCtrlState.pid and accel > 0.:
           accel = max(accel, SECOC_RADAR_START_ACCEL)
+          # the brakes hold the car: ramp up from zero, winding up from the stopping accel cost 0.65 s (route 0x38)
+          self.prev_accel = max(self.prev_accel, 0.)
 
         # internal PCM gas command can get stuck unwinding from negative accel so we apply a generous rate limit
         pcm_accel_cmd = accel
