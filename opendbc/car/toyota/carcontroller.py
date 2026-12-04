@@ -30,9 +30,9 @@ ACCEL_PID_UNWIND = 0.03 * DT_CTRL * 3  # m/s^2 / frame
 
 MAX_PITCH_COMPENSATION = 1.5  # m/s^2
 
-# SecOC radar-ACC cars (Yaris): at a stop the PCM holds the car until the request reaches about 0.5 m/s^2,
-# the stock radar launches from about 0.6 (rlogs 2026-12-01)
-SECOC_RADAR_START_ACCEL = 0.6  # m/s^2
+# SecOC radar-ACC cars (Yaris): at a stop the PCM holds the car until the request reaches about 0.5 m/s^2.
+# It releases the brakes about 0.6 s after the request goes up; at 1.0 it adds gas within 0.05 s, at 0.6 only after 0.3 s (rlogs 0x35, 0x38)
+SECOC_RADAR_START_ACCEL = 1.0  # m/s^2
 
 # LKA limits
 # EPS faults if you apply torque while the steering rate is above 100 deg/s for too long
@@ -235,8 +235,8 @@ class CarController(CarControllerBase, GasInterceptorCarController):
         accel = actuators.accel
         if hold_at_stop and actuators.longControlState == LongCtrlState.pid and accel > 0.:
           accel = max(accel, SECOC_RADAR_START_ACCEL)
-          # the brakes hold the car: ramp up from zero, winding up from the stopping accel cost 0.65 s (route 0x38)
-          self.prev_accel = max(self.prev_accel, 0.)
+          # the brakes hold the car: no ramp, winding up from the stopping accel cost 0.65 s (route 0x38)
+          self.prev_accel = max(self.prev_accel, accel)
 
         # internal PCM gas command can get stuck unwinding from negative accel so we apply a generous rate limit
         pcm_accel_cmd = accel

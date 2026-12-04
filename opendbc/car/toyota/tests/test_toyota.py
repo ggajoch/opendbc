@@ -196,7 +196,7 @@ class TestToyotaSecOcRadarLaunch(unittest.TestCase):
     assert CI.CP.flags & ToyotaFlags.SECOC and CI.CP.flags & ToyotaFlags.RADAR_ACC and CI.CP.openpilotLongitudinalControl
     assert CI.CS.out.standstill
     # the small request is raised to the start accel, the PID integral stays at zero against the held brakes
-    assert abs(cmds[-1][1] - 0.6) < 0.002, cmds[-5:]
+    assert abs(cmds[-1][1] - 1.0) < 0.002, cmds[-5:]
     assert CI.CC.long_pid.i == 0.0
 
     # no launch: stopping, or the planner wants to stay
@@ -206,13 +206,13 @@ class TestToyotaSecOcRadarLaunch(unittest.TestCase):
     assert abs(cmds[-1][1] - 0.2) < 0.002, cmds[-5:]
 
   def test_launch_after_a_stop(self):
-    # the brakes hold the car, so the request reaches the start accel at once instead of
+    # the brakes hold the car, so the first frame after the stop already carries the start accel instead of
     # winding up from the stopping accel (-2 to 0.6 m/s^2 took 0.65 s, Yaris route 0x38 t=1307 s)
     _, cmds = self.run_launch(0.1, LongCtrlState.pid, frames=100, stop_frames=100)
     t_launch = 100 * DT_CTRL
     assert min(a for t, a in cmds if t < t_launch) < -1.9
-    t_start = next(t for t, a in cmds if t >= t_launch and a > 0.6 - 0.002)
-    assert t_start - t_launch < 0.2, [(round(t, 2), a) for t, a in cmds if t >= t_launch][:25]
+    first = next(a for t, a in cmds if t >= t_launch)
+    assert abs(first - 1.0) < 0.002, [(round(t, 2), a) for t, a in cmds if t >= t_launch][:10]
 
 
 class TestToyotaRoadSign(unittest.TestCase):
