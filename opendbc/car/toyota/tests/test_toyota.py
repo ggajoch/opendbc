@@ -174,19 +174,21 @@ class TestToyotaFingerprint(unittest.TestCase):
 
 class TestToyotaSecOcRadarLaunch(unittest.TestCase):
   # stopped car (no wheel speed frames = standstill), openpilot long on the Yaris (SecOC, radar ACC, radar disabled)
-  def run_launch(self, accel, long_control_state, frames=150):
+  def run_launch(self, accel, long_control_state, frames=150, stop_frames=0):
     fingerprints = dict.fromkeys(range(7), {})
     CP = CarInterface.get_params(CAR.TOYOTA_YARIS, fingerprints, [], alpha_long=True, is_release=False, docs=False)
     CP_SP = CarInterface.get_params_sp(CP, CAR.TOYOTA_YARIS, fingerprints, [], alpha_long=True, is_release_sp=False, docs=False)
     CI = CarInterface(CP, CP_SP)
     CC = structs.CarControl(enabled=True, longActive=True)
-    CC.actuators.accel = accel
-    CC.actuators.longControlState = long_control_state
-    cmds = []
-    for frame in range(frames):
+    cmds = []  # (time, ACC_CONTROL_2.ACCEL_CMD)
+    for frame in range(stop_frames + frames):
+      # first a stop: longcontrol holds its stopping accel, -2 m/s^2 on the Yaris
+      stop = frame < stop_frames
+      CC.actuators.accel = -2.0 if stop else accel
+      CC.actuators.longControlState = LongCtrlState.stopping if stop else long_control_state
       CI.update([])
       _, sends = CI.apply(CC.as_reader(), structs.CarControlSP(), int(frame * DT_CTRL * 1e9))
-      cmds += [int.from_bytes(dat[:2], 'big', signed=True) * 0.001 for addr, dat, _ in sends if addr == 0x183]  # ACC_CONTROL_2.ACCEL_CMD
+      cmds += [(frame * DT_CTRL, int.from_bytes(dat[:2], 'big', signed=True) * 0.001) for addr, dat, _ in sends if addr == 0x183]
     return CI, cmds
 
   def test_launch_from_stop(self):
@@ -194,14 +196,23 @@ class TestToyotaSecOcRadarLaunch(unittest.TestCase):
     assert CI.CP.flags & ToyotaFlags.SECOC and CI.CP.flags & ToyotaFlags.RADAR_ACC and CI.CP.openpilotLongitudinalControl
     assert CI.CS.out.standstill
     # the small request is raised to the start accel, the PID integral stays at zero against the held brakes
-    assert abs(cmds[-1] - 0.6) < 0.002, cmds[-5:]
+    assert abs(cmds[-1][1] - 0.6) < 0.002, cmds[-5:]
     assert CI.CC.long_pid.i == 0.0
 
     # no launch: stopping, or the planner wants to stay
     _, cmds = self.run_launch(-0.5, LongCtrlState.pid)
-    assert abs(cmds[-1] + 0.5) < 0.002, cmds[-5:]
+    assert abs(cmds[-1][1] + 0.5) < 0.002, cmds[-5:]
     _, cmds = self.run_launch(0.2, LongCtrlState.stopping)
-    assert abs(cmds[-1] - 0.2) < 0.002, cmds[-5:]
+    assert abs(cmds[-1][1] - 0.2) < 0.002, cmds[-5:]
+
+  def test_launch_after_a_stop(self):
+    # the brakes hold the car, so the request reaches the start accel at once instead of
+    # winding up from the stopping accel (-2 to 0.6 m/s^2 took 0.65 s, Yaris route 0x38 t=1307 s)
+    _, cmds = self.run_launch(0.1, LongCtrlState.pid, frames=100, stop_frames=100)
+    t_launch = 100 * DT_CTRL
+    assert min(a for t, a in cmds if t < t_launch) < -1.9
+    t_start = next(t for t, a in cmds if t >= t_launch and a > 0.6 - 0.002)
+    assert t_start - t_launch < 0.2, [(round(t, 2), a) for t, a in cmds if t >= t_launch][:25]
 
 
 class TestToyotaRoadSign(unittest.TestCase):
